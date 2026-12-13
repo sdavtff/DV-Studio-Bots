@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Client, GatewayIntentBits, PermissionFlagsBits, REST, Routes, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction } from 'discord.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { createWhitelist } from './whitelist.js';
+import { createModeration } from './moderation.js';
 
 export type TicketConfig = { enabled: number; category_id: string; staff_role_id: string; log_channel_id: string; panel_channel_id: string; welcome_message: string };
 const blank: TicketConfig = { enabled: 0, category_id: '', staff_role_id: '', log_channel_id: '', panel_channel_id: '', welcome_message: 'Descreva sua solicitação. Nossa equipe responderá em breve.' };
@@ -13,6 +14,7 @@ export function createTickets(db: DatabaseSync) {
   CREATE UNIQUE INDEX IF NOT EXISTS ticket_one_open ON tickets(guild_id,user_id) WHERE status='open';`);
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   const whitelist = createWhitelist(db,client);
+  const moderation = createModeration(db,client);
   const token = process.env.DISCORD_BOT_TOKEN || '';
   const applicationId = process.env.DISCORD_CLIENT_ID || '';
   const config = (guildId: string): TicketConfig => ({ ...blank, ...(db.prepare('SELECT enabled,category_id,staff_role_id,log_channel_id,panel_channel_id,welcome_message FROM ticket_config WHERE guild_id=?').get(guildId) as Partial<TicketConfig> | undefined) });
@@ -79,12 +81,13 @@ export function createTickets(db: DatabaseSync) {
     if (!interaction.guildId) return;
     try {
       if ((interaction.isButton()&&interaction.customId==='dv_whitelist_apply')||(interaction.isModalSubmit()&&interaction.customId==='dv_whitelist_submit')) {await whitelist.interaction(interaction);return;}
+      if(interaction.isChatInputCommand()&&['advertir','advertencias'].includes(interaction.commandName)){await moderation.interaction(interaction);return;}
       if (interaction.isChatInputCommand() && interaction.commandName === 'ticket') await open(interaction);
       if (interaction.isButton() && interaction.customId === 'dv_ticket_open') await open(interaction);
       if (interaction.isButton() && interaction.customId === 'dv_ticket_close') await close(interaction);
     } catch (error) {
-      console.error('Falha no ticket', error);
-      const content = 'Não foi possível processar o ticket. Verifique as permissões do bot e tente novamente.';
+      console.error('Falha na interação do bot', error);
+      const content = 'Não foi possível concluir a ação. Verifique as permissões do bot e tente novamente.';
       if (interaction.isRepliable()) {
         if (interaction.deferred || interaction.replied) await interaction.editReply(content).catch(console.error);
         else await interaction.reply({ content, ephemeral: true }).catch(console.error);
@@ -97,10 +100,11 @@ export function createTickets(db: DatabaseSync) {
       const command = new SlashCommandBuilder().setName('ticket').setDescription('Abra um atendimento privado com a equipe.');
       const rest = new REST({ version: '10' }).setToken(token);
       for (const guild of client.guilds.cache.values()) await rest.post(Routes.applicationGuildCommands(applicationId, guild.id), { body: command.toJSON() }).catch(error => console.error(`Comando ticket em ${guild.id}`, error));
+      for (const guild of client.guilds.cache.values()) for(const moderationCommand of moderation.commands) await rest.post(Routes.applicationGuildCommands(applicationId,guild.id),{body:moderationCommand.toJSON()}).catch(error=>console.error(`Comando de moderação em ${guild.id}`,error));
     });
-    client.on('guildCreate', async guild => { const rest = new REST({ version: '10' }).setToken(token); await rest.post(Routes.applicationGuildCommands(applicationId, guild.id), { body: new SlashCommandBuilder().setName('ticket').setDescription('Abra um atendimento privado com a equipe.').toJSON() }).catch(console.error); });
+    client.on('guildCreate', async guild => { const rest = new REST({ version: '10' }).setToken(token); await rest.post(Routes.applicationGuildCommands(applicationId, guild.id), { body: new SlashCommandBuilder().setName('ticket').setDescription('Abra um atendimento privado com a equipe.').toJSON() }).catch(console.error);for(const command of moderation.commands)await rest.post(Routes.applicationGuildCommands(applicationId,guild.id),{body:command.toJSON()}).catch(console.error); });
     client.login(token).catch(error => console.error('Falha ao conectar o bot Discord:', error));
   }
   const installed = (guildId: string) => connected() && client.guilds.cache.has(guildId);
-  return { config, recent, save, publish, connected, installed, whitelist };
+  return { config, recent, save, publish, connected, installed, whitelist, moderation };
 }

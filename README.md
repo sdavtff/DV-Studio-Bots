@@ -1,4 +1,4 @@
-# DV Studio Bots — Fase 5
+# DV Studio Bots — Fase 6
 
 Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets e whitelist têm fluxos no bot. A fase 5 acrescenta uma ponte inicial com FiveM para status e vínculo de ID. A imagem de painel na página inicial é ilustrativa.
 
@@ -61,3 +61,9 @@ O módulo guarda as últimas 50 candidaturas exibidas, as respostas, status e qu
 4. Reinicie a resource. O painel mostrará online e os jogadores atuais quando receber o primeiro sinal. O jogador entra no site com Discord, gera um código em **Vincular seu ID do FiveM** e executa `/dvlink CODIGO` dentro da cidade. O código expira em 10 minutos. Um ID não pode ser vinculado a duas contas Discord no mesmo servidor.
 
 Esta ponte não executa SQL nem administra dinheiro, veículos, banimentos ou liberação de ID no vRP. Essas ações exigem o esquema e as funções exatas do seu fork; não as ative sem adaptar e testar no servidor de homologação. O status e os vínculos são salvos no mesmo SQLite do painel, portanto `DATA_DIR` precisa ser persistente na Discloud. A chave é armazenada no painel apenas como hash; jamais a inclua em um repositório público ou em capturas de tela.
+
+## Fase 6: advertências de moderação
+
+No painel do servidor, abra **Moderação**. Proprietários e administradores podem configurar um cargo de moderador e um canal de registros. No Discord, pessoas com **Gerenciar Mensagens** ou com o cargo configurado podem usar `/advertir usuario motivo`; o membro advertido recebe uma mensagem privada se aceitar DMs. `/advertencias` mostra suas próprias advertências ou, para moderadores, as de outro membro. O histórico das últimas 100 advertências aparece no painel, onde administradores podem anulá-las sem apagar o registro original.
+
+Esta etapa registra advertências, mas não expulsa, bane nem restringe membros automaticamente. Comandos e histórico só ficam ativos após implantar a nova versão e conectar o bot. Dados permanecem no SQLite configurado por `DATA_DIR`.

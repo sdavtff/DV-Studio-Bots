@@ -125,6 +125,21 @@ const server=http.createServer(async(req,res)=>{
       }
       error(res,405,'Método não permitido.');return;
     }
+    const moderationRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/moderation(?:\/(warnings))?$/);
+    if(moderationRoute){
+      const [,id,resource]=moderationRoute;
+      const access=await guildAccess(req,res,id,req.method==='GET'?'viewer':'admin');if(!access)return;
+      if(req.method==='GET'&&!resource){json(res,200,{config:tickets.moderation.config(id),warnings:tickets.moderation.list(id),bot_connected:tickets.connected()});return;}
+      if(!verifyWrite(req,res,access.s))return;
+      try{
+        if(req.method==='PATCH'&&!resource){tickets.moderation.save(id,await body(req));audit(id,access.s,'Moderação configurada','Cargo da equipe e canal de registros atualizados.');json(res,200,{ok:true});return;}
+        if(req.method==='POST'&&resource==='warnings'){
+          const input=await body(req);if(!Number.isSafeInteger(input.id)||Number(input.id)<1)throw new Error('Advertência inválida.');
+          tickets.moderation.revoke(id,input.id as number,access.s.user.id);audit(id,access.s,'Advertência anulada',`Advertência #${input.id}`);json(res,200,{ok:true});return;
+        }
+      }catch(e){error(res,400,(e as Error).message);return;}
+      error(res,405,'Método não permitido.');return;
+    }
     const whitelistRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/whitelist(?:\/(panel|review))?$/);
     if(whitelistRoute){
       const [,id,action]=whitelistRoute;
