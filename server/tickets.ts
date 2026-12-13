@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, Client, GatewayIntentBits, PermissionFlagsBits, REST, Routes, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction } from 'discord.js';
 import type { DatabaseSync } from 'node:sqlite';
+import { createWhitelist } from './whitelist.js';
 
 export type TicketConfig = { enabled: number; category_id: string; staff_role_id: string; log_channel_id: string; panel_channel_id: string; welcome_message: string };
 const blank: TicketConfig = { enabled: 0, category_id: '', staff_role_id: '', log_channel_id: '', panel_channel_id: '', welcome_message: 'Descreva sua solicitação. Nossa equipe responderá em breve.' };
@@ -11,6 +12,7 @@ export function createTickets(db: DatabaseSync) {
   CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, channel_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('open','closed')), created_at TEXT NOT NULL, closed_at TEXT, closed_by TEXT);
   CREATE UNIQUE INDEX IF NOT EXISTS ticket_one_open ON tickets(guild_id,user_id) WHERE status='open';`);
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const whitelist = createWhitelist(db,client);
   const token = process.env.DISCORD_BOT_TOKEN || '';
   const applicationId = process.env.DISCORD_CLIENT_ID || '';
   const config = (guildId: string): TicketConfig => ({ ...blank, ...(db.prepare('SELECT enabled,category_id,staff_role_id,log_channel_id,panel_channel_id,welcome_message FROM ticket_config WHERE guild_id=?').get(guildId) as Partial<TicketConfig> | undefined) });
@@ -76,6 +78,7 @@ export function createTickets(db: DatabaseSync) {
   client.on('interactionCreate', async interaction => {
     if (!interaction.guildId) return;
     try {
+      if ((interaction.isButton()&&interaction.customId==='dv_whitelist_apply')||(interaction.isModalSubmit()&&interaction.customId==='dv_whitelist_submit')) {await whitelist.interaction(interaction);return;}
       if (interaction.isChatInputCommand() && interaction.commandName === 'ticket') await open(interaction);
       if (interaction.isButton() && interaction.customId === 'dv_ticket_open') await open(interaction);
       if (interaction.isButton() && interaction.customId === 'dv_ticket_close') await close(interaction);
@@ -99,5 +102,5 @@ export function createTickets(db: DatabaseSync) {
     client.login(token).catch(error => console.error('Falha ao conectar o bot Discord:', error));
   }
   const installed = (guildId: string) => connected() && client.guilds.cache.has(guildId);
-  return { config, recent, save, publish, connected, installed };
+  return { config, recent, save, publish, connected, installed, whitelist };
 }

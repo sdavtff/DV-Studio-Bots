@@ -95,8 +95,28 @@ const server=http.createServer(async(req,res)=>{
     }
     if(pathname==='/api/session' && req.method==='GET'){
       const s=getSession(req);if(!s){json(res,200,{authenticated:false,configured:!!(clientId&&clientSecret)});return;}
-      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,bot_connected:tickets.connected(),guilds:all.map(g=>({...g,role:guildRole(g,s.user.id),bot_installed:tickets.installed(g.id),can_install:managed(g),install_url:managed(g)&&clientId?`https://discord.com/oauth2/authorize?${new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'68624',guild_id:g.id,disable_guild_select:'true'})}`:null})).filter(g=>g.role)});}
+      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,bot_connected:tickets.connected(),guilds:all.map(g=>({...g,role:guildRole(g,s.user.id),bot_installed:tickets.installed(g.id),can_install:managed(g),install_url:managed(g)&&clientId?`https://discord.com/oauth2/authorize?${new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'268504080',guild_id:g.id,disable_guild_select:'true'})}`:null})).filter(g=>g.role)});}
       catch(e){if(String(e).includes('Discord API 401')){sessions.delete(cookies(req).dv_session);json(res,200,{authenticated:false,configured:true});}else error(res,502,'Não foi possível carregar seus servidores. Tente novamente.');}return;
+    }
+    const whitelistRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/whitelist(?:\/(panel|review))?$/);
+    if(whitelistRoute){
+      const [,id,action]=whitelistRoute;
+      const access=await guildAccess(req,res,id,req.method==='GET'?'viewer':action==='panel'?'admin':'editor');if(!access)return;
+      if(req.method==='GET'&&!action){json(res,200,{config:tickets.whitelist.config(id),applications:tickets.whitelist.list(id),bot_connected:tickets.connected()});return;}
+      if(!verifyWrite(req,res,access.s))return;
+      try{
+        if(req.method==='PATCH'&&!action){tickets.whitelist.save(id,await body(req));audit(id,access.s,'Whitelist configurada','Configuração da whitelist alterada.');json(res,200,{ok:true});return;}
+        if(req.method==='POST'&&action==='panel'){
+          const input=await body(req);if(typeof input.channel_id!=='string'||!safeId(input.channel_id))throw new Error('Canal inválido.');
+          const messageId=await tickets.whitelist.publish(id,input.channel_id);audit(id,access.s,'Painel de whitelist publicado',`Canal: ${input.channel_id}; mensagem: ${messageId}`);json(res,200,{ok:true,message_id:messageId});return;
+        }
+        if(req.method==='POST'&&action==='review'){
+          const input=await body(req);if(!Number.isSafeInteger(input.id)||!['approved','rejected'].includes(String(input.action)))throw new Error('Revisão inválida.');
+          await tickets.whitelist.review(id,input.id as number,input.action as 'approved'|'rejected',access.s.user.id);
+          audit(id,access.s,'Whitelist analisada',`Candidatura #${input.id}: ${input.action}`);json(res,200,{ok:true});return;
+        }
+      }catch(e){error(res,400,(e as Error).message);return;}
+      error(res,405,'Método não permitido.');return;
     }
     const ticketRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/tickets(?:\/(panel))?$/);
     if(ticketRoute){

@@ -1,6 +1,6 @@
-# DV Studio Bots — Fase 3
+# DV Studio Bots — Fase 4
 
-Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets possuem um primeiro fluxo funcional no bot; whitelist e FiveM ainda **não** estão conectados. A imagem de painel na página inicial é ilustrativa.
+Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets e whitelist possuem os primeiros fluxos no bot; a integração com FiveM ainda não está conectada. A imagem de painel na página inicial é ilustrativa.
 
 ## Preparar o login
 
@@ -33,9 +33,15 @@ O histórico registra alterações de configurações e acessos, sem armazenar o
 ## Fase 3: tickets no Discord
 
 1. No Discord Developer Portal da **mesma aplicação** usada no login, abra **Bot** e gere/copie o token. Configure-o como segredo `DISCORD_BOT_TOKEN` na Discloud. Nunca publique esse token no GitHub ou no chat. Reinicie/reimplante o aplicativo.
-2. Em **OAuth2 > URL Generator**, escolha os escopos `bot` e `applications.commands`, e as permissões **Gerenciar Canais**, **Ver Canais**, **Enviar Mensagens**, **Ler Histórico de Mensagens** e **Gerenciar Permissões** (esta última pode estar incluída em Gerenciar Canais conforme a interface). Use a URL gerada para adicionar o bot ao servidor. A posição do cargo do bot deve permitir administrar os canais criados.
+2. Em **OAuth2 > URL Generator**, escolha os escopos `bot` e `applications.commands`, e as permissões **Gerenciar Canais**, **Gerenciar Cargos**, **Ver Canais**, **Enviar Mensagens** e **Ler Histórico de Mensagens**. Use a URL gerada para adicionar o bot ao servidor. A posição do cargo do bot deve estar acima do cargo de aprovado que você configurar na whitelist.
    Depois de configurar `DISCORD_BOT_TOKEN`, o painel oferece esse convite automaticamente: ao selecionar um servidor administrado sem o bot, você será direcionado à tela de autorização do Discord com o servidor selecionado. Ao terminar, volte ao painel e atualize a página. Enquanto o bot estiver desconectado, o painel mantém o acesso às configurações sem redirecionar.
 3. No painel, escolha o servidor e abra **Tickets**. Informe, se desejar, os IDs da categoria, do cargo da equipe e do canal de registros. Salve com **Habilitar tickets** marcado. Em seguida informe o ID do canal de atendimento e clique em **Publicar painel**. Para copiar IDs no Discord, habilite o modo de desenvolvedor.
 4. A pessoa pode usar o botão publicado ou `/ticket`. O bot cria um canal privado para o solicitante e a equipe. O botão **Fechar ticket** retira o acesso do solicitante e mantém o canal para revisão da equipe; a equipe pode removê-lo manualmente depois. O painel exibe os últimos 30 tickets e o histórico administrativo registra alterações e publicação do painel.
 
 **Permissões do painel:** editores e administradores podem salvar a configuração; apenas proprietários/administradores podem publicar o painel. **Dados:** as configurações e os tickets ficam no SQLite em `DATA_DIR`. Confirme a persistência desse diretório na Discloud e faça backups antes do uso real. A fase 3 ainda não inclui transcrição/exportação de conversas nem cobrança.
+
+## Fase 4: whitelist
+
+No painel de cada servidor, abra **Whitelist**, defina o cargo de aprovado e duas perguntas (máximo 45 caracteres por pergunta) e escolha **Manual** ou **Automática**. Habilite e salve. Publique o formulário em um canal de texto usando seu ID. O botão abre um formulário privado do Discord. No modo manual, a equipe com acesso de editor ou superior analisa candidaturas no painel; aprovar concede o cargo ao candidato, recusar registra a decisão. No modo automático, o cargo é concedido após o envio do formulário, sem avaliar as respostas. O bot precisa da permissão **Gerenciar Cargos** e seu cargo deve ficar acima do cargo de aprovado.
+
+O módulo guarda as últimas 50 candidaturas exibidas, as respostas, status e quem analisou no SQLite. Uma candidatura pendente por usuário e servidor é permitida; usuários já aprovados não podem enviar outra candidatura. A whitelist desta etapa concede um **cargo no Discord**; ainda não altera bancos de dados ou IDs do FiveM. Verifique que `DATA_DIR` persiste após reinícios e deploys antes de usar com jogadores reais.
