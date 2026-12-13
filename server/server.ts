@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { createTickets } from './tickets.js';
 
 type DiscordUser = { id: string; username: string; global_name: string | null; avatar: string | null };
 type Guild = { id: string; name: string; icon: string | null; owner: boolean; permissions: string };
@@ -22,6 +23,7 @@ db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS settings (guild_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, actor_id TEXT NOT NULL, actor_name TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS staff (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('viewer','editor')), PRIMARY KEY(guild_id,user_id));`);
+const tickets = createTickets(db);
 
 const sessions = new Map<string, Session>();
 const pending = new Map<string, Pending>();
@@ -95,6 +97,23 @@ const server=http.createServer(async(req,res)=>{
       const s=getSession(req);if(!s){json(res,200,{authenticated:false,configured:!!(clientId&&clientSecret)});return;}
       try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,guilds:all.map(g=>({...g,role:guildRole(g,s.user.id)})).filter(g=>g.role)});}
       catch(e){if(String(e).includes('Discord API 401')){sessions.delete(cookies(req).dv_session);json(res,200,{authenticated:false,configured:true});}else error(res,502,'Não foi possível carregar seus servidores. Tente novamente.');}return;
+    }
+    const ticketRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/tickets(?:\/(panel))?$/);
+    if(ticketRoute){
+      const [,id,action]=ticketRoute;
+      const access=await guildAccess(req,res,id,req.method==='GET'?'viewer':action?'admin':'editor');if(!access)return;
+      if(req.method==='GET'&&!action){json(res,200,{config:tickets.config(id),recent:tickets.recent(id),bot_connected:tickets.connected()});return;}
+      if(req.method==='PATCH'&&!action){
+        if(!verifyWrite(req,res,access.s))return;
+        try{tickets.save(id,await body(req));audit(id,access.s,'Tickets configurados','Configuração do módulo de tickets atualizada.');json(res,200,{ok:true});}
+        catch(e){error(res,400,(e as Error).message);}return;
+      }
+      if(req.method==='POST'&&action==='panel'){
+        if(!verifyWrite(req,res,access.s))return;
+        try{const input=await body(req);if(typeof input.channel_id!=='string'||!safeId(input.channel_id))throw new Error('Canal inválido.');const messageId=await tickets.publish(id,input.channel_id);audit(id,access.s,'Painel de tickets publicado',`Canal: ${input.channel_id}; mensagem: ${messageId}`);json(res,200,{ok:true,message_id:messageId});}
+        catch(e){error(res,400,(e as Error).message);}return;
+      }
+      error(res,405,'Método não permitido.');return;
     }
     const match=pathname.match(/^\/api\/guilds\/(\d{15,22})(?:\/(settings|staff))?$/);
     if(match){

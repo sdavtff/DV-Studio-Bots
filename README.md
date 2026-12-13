@@ -1,6 +1,6 @@
-# DV Studio Bots — Fase 2
+# DV Studio Bots — Fase 3
 
-Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets, whitelist e FiveM ainda **não** estão conectados ao bot. A imagem de painel na página inicial é ilustrativa.
+Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets possuem um primeiro fluxo funcional no bot; whitelist e FiveM ainda **não** estão conectados. A imagem de painel na página inicial é ilustrativa.
 
 ## Preparar o login
 
@@ -29,3 +29,12 @@ O banco SQLite é salvo no diretório indicado por `DATA_DIR` (padrão `./data`)
 - A pessoa com acesso concedido também precisa continuar participando do servidor Discord. Permissões são verificadas a cada pedido à API.
 
 O histórico registra alterações de configurações e acessos, sem armazenar o token Discord no banco. O token de login permanece somente em memória até expirar ou até o usuário sair.
+
+## Fase 3: tickets no Discord
+
+1. No Discord Developer Portal da **mesma aplicação** usada no login, abra **Bot** e gere/copie o token. Configure-o como segredo `DISCORD_BOT_TOKEN` na Discloud. Nunca publique esse token no GitHub ou no chat. Reinicie/reimplante o aplicativo.
+2. Em **OAuth2 > URL Generator**, escolha os escopos `bot` e `applications.commands`, e as permissões **Gerenciar Canais**, **Ver Canais**, **Enviar Mensagens**, **Ler Histórico de Mensagens** e **Gerenciar Permissões** (esta última pode estar incluída em Gerenciar Canais conforme a interface). Use a URL gerada para adicionar o bot ao servidor. A posição do cargo do bot deve permitir administrar os canais criados.
+3. No painel, escolha o servidor e abra **Tickets**. Informe, se desejar, os IDs da categoria, do cargo da equipe e do canal de registros. Salve com **Habilitar tickets** marcado. Em seguida informe o ID do canal de atendimento e clique em **Publicar painel**. Para copiar IDs no Discord, habilite o modo de desenvolvedor.
+4. A pessoa pode usar o botão publicado ou `/ticket`. O bot cria um canal privado para o solicitante e a equipe. O botão **Fechar ticket** retira o acesso do solicitante e mantém o canal para revisão da equipe; a equipe pode removê-lo manualmente depois. O painel exibe os últimos 30 tickets e o histórico administrativo registra alterações e publicação do painel.
+
+**Permissões do painel:** editores e administradores podem salvar a configuração; apenas proprietários/administradores podem publicar o painel. **Dados:** as configurações e os tickets ficam no SQLite em `DATA_DIR`. Confirme a persistência desse diretório na Discloud e faça backups antes do uso real. A fase 3 ainda não inclui transcrição/exportação de conversas nem cobrança.
