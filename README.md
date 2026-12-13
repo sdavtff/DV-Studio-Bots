@@ -17,7 +17,7 @@ Node.js com suporte a `node:sqlite` (recomendado Node.js 24 LTS). Execute `npm i
 
 ## Discloud e dados
 
-O `discloud.config` já define `ID=dvstudiobots`, build e porta 8080. Compacte o conteúdo desta pasta na raiz do ZIP, **sem** `node_modules`, `dist`, `server-build`, `data` ou `.env`. A Discloud instala dependências e executa o build.
+O `discloud.config` já define `ID=dvstudiobots`, `MAIN=index.js`, build e porta 8080. O arquivo `index.js` existe no repositório para a validação inicial da Discloud; após o build, ele carrega `server-build/server.js`. Compacte o conteúdo desta pasta na raiz do ZIP, **sem** `node_modules`, `dist`, `server-build`, `data` ou `.env`. A Discloud instala dependências e executa o build.
 
 O banco SQLite é salvo no diretório indicado por `DATA_DIR` (padrão `./data`). **Antes de usar com clientes, confirme que esse diretório persiste entre atualizações e reinícios da Discloud; faça backup do arquivo SQLite.** Se o armazenamento da aplicação for temporário, migre para um banco persistente gerenciado antes de usar configurações e permissões reais. Sessões de login ficam apenas na memória e exigem novo login após reiniciar o aplicativo.
 

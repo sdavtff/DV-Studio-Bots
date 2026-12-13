@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server-build/server.js",
+    "start": "node index.js",
     "build": "tsc -p tsconfig.server.json && tsc --noEmit && vite build",
     "dev": "npm run build && npm start"
   },
