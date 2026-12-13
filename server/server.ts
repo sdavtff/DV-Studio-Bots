@@ -95,7 +95,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(pathname==='/api/session' && req.method==='GET'){
       const s=getSession(req);if(!s){json(res,200,{authenticated:false,configured:!!(clientId&&clientSecret)});return;}
-      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,guilds:all.map(g=>({...g,role:guildRole(g,s.user.id)})).filter(g=>g.role)});}
+      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,bot_connected:tickets.connected(),guilds:all.map(g=>({...g,role:guildRole(g,s.user.id),bot_installed:tickets.installed(g.id),can_install:managed(g),install_url:managed(g)&&clientId?`https://discord.com/oauth2/authorize?${new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'68624',guild_id:g.id,disable_guild_select:'true'})}`:null})).filter(g=>g.role)});}
       catch(e){if(String(e).includes('Discord API 401')){sessions.delete(cookies(req).dv_session);json(res,200,{authenticated:false,configured:true});}else error(res,502,'Não foi possível carregar seus servidores. Tente novamente.');}return;
     }
     const ticketRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/tickets(?:\/(panel))?$/);

@@ -98,5 +98,6 @@ export function createTickets(db: DatabaseSync) {
     client.on('guildCreate', async guild => { const rest = new REST({ version: '10' }).setToken(token); await rest.post(Routes.applicationGuildCommands(applicationId, guild.id), { body: new SlashCommandBuilder().setName('ticket').setDescription('Abra um atendimento privado com a equipe.').toJSON() }).catch(console.error); });
     client.login(token).catch(error => console.error('Falha ao conectar o bot Discord:', error));
   }
-  return { config, recent, save, publish, connected };
+  const installed = (guildId: string) => connected() && client.guilds.cache.has(guildId);
+  return { config, recent, save, publish, connected, installed };
 }
