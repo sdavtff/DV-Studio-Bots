@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createTickets } from './tickets.js';
+import { createFiveM } from './fivem.js';
 
 type DiscordUser = { id: string; username: string; global_name: string | null; avatar: string | null };
 type Guild = { id: string; name: string; icon: string | null; owner: boolean; permissions: string };
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS settings (guild_id TEXT PRIMARY KEY, display_name TEX
 CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, actor_id TEXT NOT NULL, actor_name TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS staff (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('viewer','editor')), PRIMARY KEY(guild_id,user_id));`);
 const tickets = createTickets(db);
+const fivem = createFiveM(db);
 
 const sessions = new Map<string, Session>();
 const pending = new Map<string, Pending>();
@@ -95,8 +97,33 @@ const server=http.createServer(async(req,res)=>{
     }
     if(pathname==='/api/session' && req.method==='GET'){
       const s=getSession(req);if(!s){json(res,200,{authenticated:false,configured:!!(clientId&&clientSecret)});return;}
-      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,bot_connected:tickets.connected(),guilds:all.map(g=>({...g,role:guildRole(g,s.user.id),bot_installed:tickets.installed(g.id),can_install:managed(g),install_url:managed(g)&&clientId?`https://discord.com/oauth2/authorize?${new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'268504080',guild_id:g.id,disable_guild_select:'true'})}`:null})).filter(g=>g.role)});}
+      try{const all=await guilds(s);json(res,200,{authenticated:true,user:s.user,csrf:s.csrf,bot_connected:tickets.connected(),player_guilds:all.filter(g=>tickets.installed(g.id)).map(g=>({id:g.id,name:g.name,link:fivem.linked(g.id,s.user.id)})),guilds:all.map(g=>({...g,role:guildRole(g,s.user.id),bot_installed:tickets.installed(g.id),can_install:managed(g),install_url:managed(g)&&clientId?`https://discord.com/oauth2/authorize?${new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'268504080',guild_id:g.id,disable_guild_select:'true'})}`:null})).filter(g=>g.role)});}
       catch(e){if(String(e).includes('Discord API 401')){sessions.delete(cookies(req).dv_session);json(res,200,{authenticated:false,configured:true});}else error(res,502,'Não foi possível carregar seus servidores. Tente novamente.');}return;
+    }
+    const bridgeRoute=pathname.match(/^\/api\/bridge\/(\d{15,22})\/(heartbeat|link)$/);
+    if(bridgeRoute){
+      const [,id,action]=bridgeRoute,secret=req.headers.authorization?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]||'';
+      if(req.method!=='POST'){error(res,405,'Método não permitido.');return;}
+      if(!fivem.authorized(id,secret)){error(res,401,'Credencial inválida.');return;}
+      try{const input=await body(req);if(action==='heartbeat'){fivem.heartbeat(id,input);json(res,200,{ok:true});}else{json(res,200,{ok:true,link:fivem.link(id,input)});} }
+      catch(e){error(res,400,(e as Error).message);}return;
+    }
+    if(pathname==='/api/player/link-code'&&req.method==='POST'){
+      const s=getSession(req);if(!s){error(res,401,'Entre com o Discord.');return;}
+      if(!verifyWrite(req,res,s))return;
+      try{const input=await body(req),id=input.guild_id;if(typeof id!=='string'||!safeId(id)||!(await guilds(s)).some(g=>g.id===id)||!tickets.installed(id)){error(res,403,'Servidor não disponível para vínculo.');return;}json(res,200,fivem.code(id,s.user.id));}
+      catch{error(res,502,'Não foi possível criar o código.');}return;
+    }
+    const fivemRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/fivem(?:\/(rotate))?$/);
+    if(fivemRoute){
+      const [,id,action]=fivemRoute;
+      const access=await guildAccess(req,res,id,action?'admin':'viewer');if(!access)return;
+      if(req.method==='GET'&&!action){json(res,200,fivem.status(id));return;}
+      if(req.method==='POST'&&action==='rotate'){
+        if(!verifyWrite(req,res,access.s))return;
+        const secret=fivem.rotate(id);audit(id,access.s,'Chave FiveM gerada','Credencial da ponte FiveM renovada.');json(res,200,{secret});return;
+      }
+      error(res,405,'Método não permitido.');return;
     }
     const whitelistRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/whitelist(?:\/(panel|review))?$/);
     if(whitelistRoute){

@@ -1,6 +1,6 @@
-# DV Studio Bots — Fase 4
+# DV Studio Bots — Fase 5
 
-Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets e whitelist possuem os primeiros fluxos no bot; a integração com FiveM ainda não está conectada. A imagem de painel na página inicial é ilustrativa.
+Site React/TypeScript e painel com login Discord, seleção de servidores, configuração de nome e descrição, permissões da equipe e histórico de alterações. Tickets e whitelist têm fluxos no bot. A fase 5 acrescenta uma ponte inicial com FiveM para status e vínculo de ID. A imagem de painel na página inicial é ilustrativa.
 
 ## Preparar o login
 
@@ -45,3 +45,19 @@ O histórico registra alterações de configurações e acessos, sem armazenar o
 No painel de cada servidor, abra **Whitelist**, defina o cargo de aprovado e duas perguntas (máximo 45 caracteres por pergunta) e escolha **Manual** ou **Automática**. Habilite e salve. Publique o formulário em um canal de texto usando seu ID. O botão abre um formulário privado do Discord. No modo manual, a equipe com acesso de editor ou superior analisa candidaturas no painel; aprovar concede o cargo ao candidato, recusar registra a decisão. No modo automático, o cargo é concedido após o envio do formulário, sem avaliar as respostas. O bot precisa da permissão **Gerenciar Cargos** e seu cargo deve ficar acima do cargo de aprovado.
 
 O módulo guarda as últimas 50 candidaturas exibidas, as respostas, status e quem analisou no SQLite. Uma candidatura pendente por usuário e servidor é permitida; usuários já aprovados não podem enviar outra candidatura. A whitelist desta etapa concede um **cargo no Discord**; ainda não altera bancos de dados ou IDs do FiveM. Verifique que `DATA_DIR` persiste após reinícios e deploys antes de usar com jogadores reais.
+
+## Fase 5: ponte FiveM (vRP / Creative)
+
+1. No painel, abra seu servidor e a aba **FiveM**. Clique em **Gerar chave**; copie a chave exibida uma única vez. Renovar a chave desconecta imediatamente a resource que usa a antiga.
+2. Copie `fivem-resource/dv_studio_bridge` para a pasta `resources` da cidade. No `server.cfg` **privado**, adicione:
+
+   ```cfg
+   set dvstudio_guild_id "ID_DO_SERVIDOR_DISCORD"
+   set dvstudio_secret "CHAVE_GERADA_NO_PAINEL"
+   ensure dv_studio_bridge
+   ```
+
+3. No arquivo `config.lua` da resource, ajuste `Config.ResolveId(source)` à função de Passport/ID do seu fork vRP ou Creative. Há exemplos para `vRP.Passport` e `vRP.getUserId`, mas sua base pode exigir a importação própria do vRP. O valor retornado precisa ser o ID numérico permanente do personagem.
+4. Reinicie a resource. O painel mostrará online e os jogadores atuais quando receber o primeiro sinal. O jogador entra no site com Discord, gera um código em **Vincular seu ID do FiveM** e executa `/dvlink CODIGO` dentro da cidade. O código expira em 10 minutos. Um ID não pode ser vinculado a duas contas Discord no mesmo servidor.
+
+Esta ponte não executa SQL nem administra dinheiro, veículos, banimentos ou liberação de ID no vRP. Essas ações exigem o esquema e as funções exatas do seu fork; não as ative sem adaptar e testar no servidor de homologação. O status e os vínculos são salvos no mesmo SQLite do painel, portanto `DATA_DIR` precisa ser persistente na Discloud. A chave é armazenada no painel apenas como hash; jamais a inclua em um repositório público ou em capturas de tela.
