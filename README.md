@@ -67,3 +67,7 @@ Esta ponte não executa SQL nem administra dinheiro, veículos, banimentos ou li
 No painel do servidor, abra **Moderação**. Proprietários e administradores podem configurar um cargo de moderador e um canal de registros. No Discord, pessoas com **Gerenciar Mensagens** ou com o cargo configurado podem usar `/advertir usuario motivo`; o membro advertido recebe uma mensagem privada se aceitar DMs. `/advertencias` mostra suas próprias advertências ou, para moderadores, as de outro membro. O histórico das últimas 100 advertências aparece no painel, onde administradores podem anulá-las sem apagar o registro original.
 
 Esta etapa registra advertências, mas não expulsa, bane nem restringe membros automaticamente. Comandos e histórico só ficam ativos após implantar a nova versão e conectar o bot. Dados permanecem no SQLite configurado por `DATA_DIR`.
+
+## Status FiveM por IP e porta
+
+Na aba FiveM, administradores podem informar o IPv4 público da VPS e a porta (padrão 30120). Salvar e testar consulta `players.json` e, quando disponível, `info.json`. O backend atualiza a cada 60 segundos, mesmo com o painel fechado; a tela também atualiza a cada minuto. O serviço requer acesso TCP ao endpoint HTTP do FiveM e status público habilitado. Falhas aparecem como Sem conexão, sem exibir zero jogadores como se fosse uma consulta bem-sucedida. Nenhuma chave ou resource é necessária para esse status. A resource de vínculo permanece opcional. A conexão direta MySQL ainda não está implementada.

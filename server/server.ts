@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createTickets } from './tickets.js';
 import { createFiveM } from './fivem.js';
+import { createServerStatus } from './fivem-status.js';
 
 type DiscordUser = { id: string; username: string; global_name: string | null; avatar: string | null };
 type Guild = { id: string; name: string; icon: string | null; owner: boolean; permissions: string };
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id
 CREATE TABLE IF NOT EXISTS staff (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('viewer','editor')), PRIMARY KEY(guild_id,user_id));`);
 const tickets = createTickets(db);
 const fivem = createFiveM(db);
+const serverStatus = createServerStatus(db);
 
 const sessions = new Map<string, Session>();
 const pending = new Map<string, Pending>();
@@ -114,11 +116,15 @@ const server=http.createServer(async(req,res)=>{
       try{const input=await body(req),id=input.guild_id;if(typeof id!=='string'||!safeId(id)||!(await guilds(s)).some(g=>g.id===id)||!tickets.installed(id)){error(res,403,'Servidor não disponível para vínculo.');return;}json(res,200,fivem.code(id,s.user.id));}
       catch{error(res,502,'Não foi possível criar o código.');}return;
     }
-    const fivemRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/fivem(?:\/(rotate))?$/);
+    const fivemRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/fivem(?:\/(rotate|endpoint))?$/);
     if(fivemRoute){
       const [,id,action]=fivemRoute;
       const access=await guildAccess(req,res,id,action?'admin':'viewer');if(!access)return;
-      if(req.method==='GET'&&!action){json(res,200,fivem.status(id));return;}
+      if(req.method==='GET'&&!action){json(res,200,{...fivem.status(id),endpoint:serverStatus.get(id)});return;}
+      if(req.method==='PATCH'&&action==='endpoint'){
+        if(!verifyWrite(req,res,access.s))return;
+        try{serverStatus.save(id,await body(req));await serverStatus.poll(id);audit(id,access.s,'Status FiveM configurado','IP e porta do servidor atualizados.');json(res,200,{ok:true,endpoint:serverStatus.get(id)});}catch(e){error(res,400,(e as Error).message);}return;
+      }
       if(req.method==='POST'&&action==='rotate'){
         if(!verifyWrite(req,res,access.s))return;
         const secret=fivem.rotate(id);audit(id,access.s,'Chave FiveM gerada','Credencial da ponte FiveM renovada.');json(res,200,{secret});return;
