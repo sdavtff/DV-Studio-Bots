@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createTickets } from './tickets.js';
 import { createFiveM } from './fivem.js';
 import { createServerStatus } from './fivem-status.js';
+import { createDatabaseConnections } from './database.js';
 
 type DiscordUser = { id: string; username: string; global_name: string | null; avatar: string | null };
 type Guild = { id: string; name: string; icon: string | null; owner: boolean; permissions: string };
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS staff (guild_id TEXT NOT NULL, user_id TEXT NOT NULL,
 const tickets = createTickets(db);
 const fivem = createFiveM(db);
 const serverStatus = createServerStatus(db);
+const cityDatabase = createDatabaseConnections(db);
 
 const sessions = new Map<string, Session>();
 const pending = new Map<string, Pending>();
@@ -115,6 +117,17 @@ const server=http.createServer(async(req,res)=>{
       if(!verifyWrite(req,res,s))return;
       try{const input=await body(req),id=input.guild_id;if(typeof id!=='string'||!safeId(id)||!(await guilds(s)).some(g=>g.id===id)||!tickets.installed(id)){error(res,403,'Servidor não disponível para vínculo.');return;}json(res,200,fivem.code(id,s.user.id));}
       catch{error(res,502,'Não foi possível criar o código.');}return;
+    }
+    const databaseRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/database(?:\/(test))?$/);
+    if(databaseRoute){
+      const [,id,action]=databaseRoute;const access=await guildAccess(req,res,id,'admin');if(!access)return;
+      try{
+        if(req.method==='GET'&&!action){json(res,200,cityDatabase.get(id));return;}
+        if(!verifyWrite(req,res,access.s))return;
+        if(req.method==='PATCH'&&!action){cityDatabase.save(id,await body(req));audit(id,access.s,'Banco da cidade configurado','Credenciais de conexão atualizadas.');json(res,200,{ok:true});return;}
+        if(req.method==='POST'&&action==='test'){const result=await cityDatabase.test(id);audit(id,access.s,'Conexão MySQL testada',result.ok?'Teste bem-sucedido.':'Conexão não confirmada.');json(res,200,result);return;}
+        error(res,405,'Método não permitido.');
+      }catch(e){error(res,400,(e as Error).message);}return;
     }
     const fivemRoute=pathname.match(/^\/api\/guilds\/(\d{15,22})\/fivem(?:\/(rotate|endpoint))?$/);
     if(fivemRoute){

@@ -71,3 +71,17 @@ Esta etapa registra advertências, mas não expulsa, bane nem restringe membros 
 ## Status FiveM por IP e porta
 
 Na aba FiveM, administradores podem informar o IPv4 público da VPS e a porta (padrão 30120). Salvar e testar consulta `players.json` e, quando disponível, `info.json`. O backend atualiza a cada 60 segundos, mesmo com o painel fechado; a tela também atualiza a cada minuto. O serviço requer acesso TCP ao endpoint HTTP do FiveM e status público habilitado. Falhas aparecem como Sem conexão, sem exibir zero jogadores como se fosse uma consulta bem-sucedida. Nenhuma chave ou resource é necessária para esse status. A resource de vínculo permanece opcional. A conexão direta MySQL ainda não está implementada.
+
+## Fase 7: conexão direta MySQL / MariaDB
+
+Administradores acessam **FiveM > Banco MySQL / MariaDB** e informam IPv4 público, porta (normalmente 3306), usuário, senha, nome do banco e base Creative/vRP. **Salvar conexão** guarda os dados criptografados. **Salvar e testar conexão** salva e executa somente `SELECT 1, DATABASE()`; não altera tabelas do cliente. O teste tem timeout e intervalo mínimo de 30 segundos por servidor. Endereços privados e reservados são bloqueados.
+
+Antes de usar, o operador do site deve gerar uma chave uma única vez em ambiente privado:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Cadastre o resultado como `DATABASE_ENCRYPTION_KEY` nas variáveis privadas da Discloud. São 64 caracteres hexadecimais. Guarde uma cópia segura: trocar/perder a chave impede a leitura das credenciais existentes. Não publique o valor no GitHub nem o envie em mensagens. Essa chave pertence ao site; não é instalada no FiveM. Sem ela o restante do site funciona, mas salvar credenciais fica desabilitado.
+
+As credenciais usam AES-256-GCM e ficam no SQLite persistente do site. A API nunca retorna a senha. Campo senha vazio mantém a senha já salva. Somente proprietário/administrador do servidor tem acesso à configuração e teste. Configure TLS no MySQL (ativado por padrão no formulário) e permita o acesso remoto apenas às origens necessárias da hospedagem; use um usuário específico com os privilégios necessários, não o usuário root. TLS exige certificado confiável para o IP configurado. A porta deve estar acessível por TCP a partir da Discloud. Este módulo ainda não mapeia as tabelas de dinheiro, veículos ou whitelist da base.
