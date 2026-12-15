@@ -75,6 +75,11 @@ const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url||'/',origin);
     const pathname=url.pathname;
+    // Keep OAuth cookies and API requests on the configured public origin.
+    const configuredHost=new URL(origin).host;
+    const alternateHost=configuredHost.startsWith('www.')?configuredHost.slice(4):`www.${configuredHost}`;
+    if(req.headers.host===alternateHost&&(req.method==='GET'||req.method==='HEAD')){go(res,origin+url.pathname+url.search);return;}
+
     if(pathname==='/auth/login' && req.method==='GET'){
       if(!clientId||!clientSecret){go(res,'/painel?erro=configuracao');return;}
       const state=token(),verifier=token();pending.set(state,{verifier,expires:Date.now()+600000});
@@ -237,7 +242,7 @@ const server=http.createServer(async(req,res)=>{
     const file=fs.existsSync(wanted)&&fs.statSync(wanted).isFile()?wanted:path.join(dist,'index.html');
     if(pathname.startsWith('/assets/')&&file.endsWith('index.html')){error(res,404,'Arquivo não encontrado.');return;}
     if(!fs.existsSync(file)){error(res,503,'Build não encontrado.');return;}
-    res.writeHead(200,{'Content-Type':media[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
+    res.writeHead(200,{'Content-Type':media[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':file.endsWith('index.html')?'no-store':'public, max-age=3600'});
     if(req.method==='HEAD'){res.end();return;}fs.createReadStream(file).pipe(res);
   }catch(err){console.error(err);error(res,500,'Não foi possível concluir a operação.');}
 });

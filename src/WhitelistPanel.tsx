@@ -1,10 +1,11 @@
+import { apiRequest as api } from './api';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Config={enabled:number;mode:'manual'|'automatic';approved_role_id:string;review_channel_id:string;panel_channel_id:string;question_one:string;question_two:string};
 type Application={id:number;user_id:string;answer_one:string;answer_two:string;status:'pending'|'approved'|'rejected';submitted_at:string;reviewed_at:string|null};
 type Data={config:Config;applications:Application[];bot_connected:boolean};
 type Props={guildId:string;csrf:string;role:string};
-async function api<T>(url:string,options?:RequestInit):Promise<T>{const response=await fetch(url,{credentials:'same-origin',...options});const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível concluir.');return data as T;}
+
 
 export default function WhitelistPanel({guildId,csrf,role}:Props){
   const [data,setData]=useState<Data|null>(null),[form,setForm]=useState<Config|null>(null),[channel,setChannel]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -13,7 +14,7 @@ export default function WhitelistPanel({guildId,csrf,role}:Props){
   useEffect(()=>{setData(null);load().catch(e=>setError(e.message));},[guildId]);
   const patch=(key:keyof Config,value:string|number)=>setForm(current=>current?{...current,[key]:value}:current);
   const send=async(path:string,payload:unknown,success:string,method='POST')=>{setBusy(true);setError('');setMessage('');try{await api(base+path,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(payload)});await load();setMessage(success);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
-  if(!data||!form)return <div className="dash-panel">{error?<p className="dash-error">{error}</p>:<p>Carregando whitelist...</p>}</div>;
+  if(!data||!form)return <div className="dash-panel">{error?<><p className="dash-error" role="alert">{error}</p><button className="dash-primary" onClick={()=>{setError('');void load().catch(e=>setError(e.message));}}>Tentar novamente</button></>:<p>Carregando whitelist...</p>}</div>;
   return <div className="dash-panel whitelist-panel"><h2>Whitelist da cidade</h2><p>Receba candidaturas pelo Discord e decida quem poderá entrar. A aprovação adiciona o cargo configurado ao membro.</p>
     {error&&<div className="dash-error" role="alert">{error}</div>}{message&&<div className="dash-success" role="status">{message}</div>}
     <div className="dash-system"><b>Bot Discord</b><span>{data.bot_connected?'Conectado':'Desconectado — configure DISCORD_BOT_TOKEN'}</span></div>

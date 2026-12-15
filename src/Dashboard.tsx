@@ -1,3 +1,4 @@
+import { apiRequest as request } from './api';
 import { useEffect, useState, type FormEvent } from 'react';
 import './dashboard.css';
 import WhitelistPanel from './WhitelistPanel';
@@ -11,7 +12,7 @@ type User={id:string;username:string;global_name:string|null;avatar:string|null}
 type Session={authenticated:boolean;configured?:boolean;bot_connected?:boolean;player_guilds?:{id:string;name:string;link:{game_id:string}|null}[];user?:User;csrf?:string;guilds?:Guild[]};
 type Detail={guild:Guild;role:Guild['role'];settings:{display_name:string;description:string;updated_at:string|null};staff:{user_id:string;role:string}[];logs:{actor_name:string;action:string;details:string;created_at:string}[]};
 const avatar=(u:User)=>u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`:null;
-async function request<T>(url:string,options?:RequestInit):Promise<T>{const res=await fetch(url,{credentials:'same-origin',...options});const body=await res.json();if(!res.ok)throw new Error(body.error||'Não foi possível concluir a solicitação.');return body as T;}
+
 
 export default function Dashboard(){
   const [search,setSearch]=useState('');
